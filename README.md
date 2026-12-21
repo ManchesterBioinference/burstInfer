@@ -31,9 +31,20 @@ Please see each of these folders for an explanation of what the examples do and 
 
 | Folder Name  | Description   |
 |---|---|
-|synthetic_short_gene_example   | Generate synthetic MS2 fluorescence traces using promoter sequences created using a Markov Process. These synthetic traces have been created while specifying a 'short' window size (5), making it possible to run the model on a laptop. Train the model, get the inferred parameters and use these to generate single cell parameters. Training takes less than 5 minutes. |
-|synthetic_long_gene_example   | As above, but with synthetic data generated using a longer window size (13).  |
+|synthetic_short_gene_example   | Generate synthetic MS2 fluorescence traces using promoter sequences created using a Markov Process. These synthetic traces use a short elongation time (100 s), making it possible to run the model on a laptop. Train the model, get the inferred parameters and use these to generate single cell parameters. Training takes less than 5 minutes. |
+|synthetic_long_gene_example   | As above, but with synthetic data generated using a longer elongation time (260 s).  |
 |hoppe_et_al_ush_real_data_example   | Train the model using experimental MS2 data for the Drosophila gene ush, similar to that presented in Hoppe et al.  |
+
+The training and single-cell example scripts set the gene length in base pairs,
+Pol II elongation rate in base pairs per second, MS2 probe traversal time
+(`t_MS2`), and sampling interval (`deltaT`). The default elongation rate is
+50 bp/s. The original examples did not specify a rate or genomic lengths, so
+their effective example lengths (5, 13, and 19 kb) are chosen to preserve the
+existing window widths at that rate; replace them with annotated lengths for
+your gene. `calculate_model_configuration` derives the total elongation time,
+window width (`W`), MS2 loading duration (`kappa`), and number of compound
+states. The window is rounded up to cover the full gene. The current HMM uses
+64-bit state encoding, so configurations requiring `W > 63` are rejected.
 
 Also in the example_datasets folder are scripts to reproduce two of the figures in the paper (model running time comparison and parameter convergence).
 
@@ -42,6 +53,7 @@ These are the core library files containing classes and functions used to train 
 
 | File Name  | Description   |
 |---|---|
+|model_configuration   | Derive model window and state dimensions from elongation and sampling times|
 |calcObservationLikelihood   | Calculate HMM observation likelihood|
 |calculate_single_cell_transition_rates   | Given posterior transition probabilities, convert to transition rates |
 |compute_dynamic_F   | Get current compound state dynamically|
