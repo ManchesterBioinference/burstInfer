@@ -12,6 +12,10 @@ from scipy import special
 from burstInfer.process_raw_data import process_raw_data
 from burstInfer.HMM import HMM
 from burstInfer.export_em_parameters import export_em_parameters
+from burstInfer.model_configuration import (
+    DEFAULT_POL_II_ELONGATION_RATE_BP_PER_S,
+    calculate_model_configuration,
+)
 
 #%%
 # Basic configuration
@@ -45,11 +49,13 @@ n_steps = 1 # Number of maximum EM steps
 PERMITTED_MEMORY = 256 # Number of allowed compound states
 
 # The parameters will probably need to be altered.
-W = 19 # Window size
+gene_length = 19000 # Effective length for the previous W=19; replace with annotation
+pol_ii_elongation_rate = DEFAULT_POL_II_ELONGATION_RATE_BP_PER_S
 t_MS2 = 30 # Time for Pol II to traverse MS2 probe (s)
 deltaT = 20 # Time resolution (s)
-kappa = t_MS2 / deltaT
-compound_states = K**W
+W, kappa, compound_states = calculate_model_configuration(
+    K, gene_length, t_MS2, deltaT, pol_ii_elongation_rate
+)
 
 #%%
 # Create HMM object
