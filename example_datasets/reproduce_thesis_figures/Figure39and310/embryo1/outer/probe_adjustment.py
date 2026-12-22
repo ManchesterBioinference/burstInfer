@@ -30,7 +30,7 @@ def probe_adjustment(K, W, kappa, unique_lengths):
             
     ms2_coeff_flipped = np.flip(ms2_coeff, 1)
     
-    adjusted_ones = np.full((K**W,1), np.NINF)
+    adjusted_ones = np.full((K**W,1), -np.inf)
     adjusted_ones[0,0] = 0
     for b in np.arange(0,K**W):
         b_row = new_states_table[b,]

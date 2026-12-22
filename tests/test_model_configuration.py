@@ -22,6 +22,10 @@ class ModelConfigurationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "64-bit state encoding"):
             calculate_model_configuration(2, 64000, 30, 20)
 
+    def test_rejects_unsupported_state_counts(self):
+        with self.assertRaisesRegex(ValueError, "K must be 2"):
+            calculate_model_configuration(3, 5000, 30, 20)
+
     def test_rejects_ms2_duration_that_exceeds_window(self):
         with self.assertRaisesRegex(ValueError, "kappa must not exceed W"):
             calculate_model_configuration(2, 500, 30, 20)

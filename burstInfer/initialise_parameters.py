@@ -5,13 +5,19 @@ Created on Fri Nov 22 13:53:59 2019
 @author: Jon
 """
 import numpy as np
+from burstInfer.em_helpers import initial_noise_scale
 
 def initialise_parameters(K, W, matrix_max, matrix_mean):
+    if K != 2:
+        raise ValueError("K must be 2")
+
     
     v_init = np.ones((K, 1))
     v_init[0, 0] = np.random.uniform(0,0.1) * (2/(W)) * matrix_max
     v_init[1,0] = np.random.uniform(0.2,0.6) * (2/(W)) * matrix_max
-    noise_init = np.random.uniform(0.2,0.8) * matrix_mean
+    noise_init = np.random.uniform(0.2,0.8) * initial_noise_scale(
+        matrix_mean, matrix_max
+    )
     pi0_init = np.zeros((2,1))
     pi0_init[0,0] = np.random.uniform(0.2,0.8)
     pi0_init[1,0] = 1 - pi0_init[0,0]

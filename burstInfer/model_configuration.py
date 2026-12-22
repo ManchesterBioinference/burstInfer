@@ -24,6 +24,8 @@ def calculate_model_configuration(
         raise TypeError("K must be a positive integer")
     if K <= 0:
         raise ValueError("K must be a positive integer")
+    if K != 2:
+        raise ValueError("K must be 2")
 
     values = {}
     for name, value in (

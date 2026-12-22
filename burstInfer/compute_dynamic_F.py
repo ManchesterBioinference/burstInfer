@@ -8,45 +8,47 @@ from numba import jit
 import numpy as np
 from burstInfer.get_adjusted import get_adjusted
 
+
+_DYNAMIC_F_CACHE_MAX_SIZE = 16384
+
+
+class _DynamicFFeatureCache:
+    def __init__(self, W, K, ms2_coeff_flipped):
+        self.W = W
+        self.K = K
+        self.ms2_coeff_flipped = ms2_coeff_flipped
+        self._features = {}
+
+    def get(self, state, frame_age):
+        age = min(int(frame_age), self.W)
+        if age < 1:
+            raise ValueError("frame_age must be positive")
+
+        key = (int(state), age)
+        features = self._features.get(key)
+        if features is not None:
+            return features
+
+        adjusted = get_adjusted(
+            key[0], self.K, self.W, self.ms2_coeff_flipped
+        )
+        with np.errstate(divide="ignore"):
+            features = (float(np.log(adjusted[1])), float(np.log(adjusted[0])))
+
+        if len(self._features) == _DYNAMIC_F_CACHE_MAX_SIZE:
+            oldest_key = next(iter(self._features))
+            del self._features[oldest_key]
+        self._features[key] = features
+        return features
+
+
 @jit(nopython=True)
 def compute_dynamic_F(state, length, W, K, ms2_coeff_flipped, count_reduction_manual):
     
-    ms2_coeff = ms2_coeff_flipped # HACK
-    
-    ##print(datetime.datetime.now().time())
-    trace_length = length
-    
-    state_flipped = K**W - state - 1
-    
-    adjust = get_adjusted(state_flipped, K, W, ms2_coeff)
-    adjust_ones = adjust[0]
-    adjust_zeros = adjust[1]
-    
-    F1_log = np.log(adjust_ones)
-    F0_log = np.log(adjust_zeros)
-    
-    log_f0_terms = np.zeros((1, trace_length))
-    for i in np.arange(0, trace_length):
-        log_f0_terms[0,i] = F0_log
-        
-    log_f1_terms_saved = np.zeros((1, trace_length))
-    for i in np.arange(0, trace_length):
-        log_f1_terms_saved[0,i] = F1_log
-    
-    #log_f1_terms_saved2 = log_f1_terms_saved
-    
-    for t in np.arange(0,W-1):
-        ##print('top')
-        ##print(np.exp(log_f1_terms_saved[0,t]))
-        ##print('bottom')
-        ##print(count_reduction_manual[t,])
-        ##print(abs(float(np.exp(log_f1_terms_saved[0,t])) - count_reduction_manual[t,]))
-        inter = float(np.exp(log_f1_terms_saved[0,t])) - count_reduction_manual[t,]
-        log_f1_terms_saved[0,t] = np.log(abs(inter[0,]))
-        
-    log_F_terms = []
-    log_F_terms.append(log_f1_terms_saved)
-    log_F_terms.append(log_f0_terms)
-    
-    ##print(datetime.datetime.now().time())
-    return log_F_terms
+    adjusted = get_adjusted(state, K, W, ms2_coeff_flipped)
+    off_log = np.log(adjusted[1])
+    on_log = np.log(adjusted[0])
+
+    off_terms = np.full((1, length), off_log)
+    on_terms = np.full((1, length), on_log)
+    return [off_terms, on_terms]

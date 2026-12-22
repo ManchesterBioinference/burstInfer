@@ -45,6 +45,12 @@ your gene. `calculate_model_configuration` derives the total elongation time,
 window width (`W`), MS2 loading duration (`kappa`), and number of compound
 states. The window is rounded up to cover the full gene. The current HMM uses
 64-bit state encoding, so configurations requiring `W > 63` are rejected.
+The implementation currently supports exactly two promoter states (`K=2`).
+EM results report `logL` for the exported parameter values; `logL_history`,
+`logL_changes`, and `logL_normalized_changes` contain the evaluated scores and
+signed successive changes. The two fluorescence loadings are constrained to
+be nonnegative, and the Gaussian emission M-step solves the corresponding
+weighted least-squares problem before updating noise from the same E-step.
 
 Also in the example_datasets folder are scripts to reproduce two of the figures in the paper (model running time comparison and parameter convergence).
 
@@ -53,6 +59,7 @@ These are the core library files containing classes and functions used to train 
 
 | File Name  | Description   |
 |---|---|
+|_kernels | Numba-compiled forward-backward, likelihood and E-step kernels used by every fitting path|
 |model_configuration   | Derive model window and state dimensions from elongation and sampling times|
 |calcObservationLikelihood   | Calculate HMM observation likelihood|
 |calculate_single_cell_transition_rates   | Given posterior transition probabilities, convert to transition rates |
@@ -64,7 +71,7 @@ These are the core library files containing classes and functions used to train 
 |get_posterior | Get posterior probabilities from trained model|
 |get_single_cell_emission | Calculate single cell emission probabilities|
 |HMM | HMM class, contains functions to run EM etc.|
-|HMMnumba | More efficient version of HMM (experimental)|
+|HMMnumba | Alias of HMM, kept for existing scripts|
 |initialise_parameters | Initialise HMM parameters|
 |log_sum_exp | Calculate log sum exp efficiently |
 |logsumexp_numba | (Potentially) more efficient version of above|

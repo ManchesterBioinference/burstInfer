@@ -47,7 +47,7 @@ def compute_emission(signals, posterior, t_MS2, deltaT, kappa, K, W):
             
     ms2_coeff_flipped = np.flip(ms2_coeff, 1)
     
-    adjusted_ones = np.full((K**W,1), np.NINF)
+    adjusted_ones = np.full((K**W,1), -np.inf)
     adjusted_ones[0,0] = 0
     for b in np.arange(0,K**W):
         b_row = new_states_table[b,]
@@ -107,7 +107,7 @@ def compute_emission(signals, posterior, t_MS2, deltaT, kappa, K, W):
         xsign = np.sign(test_signal2)
         x_term_signs = xsign
         
-        v_b_terms_log = np.full((1, K), np.NINF)
+        v_b_terms_log = np.full((1, K), -np.inf)
         v_b_terms_sign = np.ones((1, K))
         
         

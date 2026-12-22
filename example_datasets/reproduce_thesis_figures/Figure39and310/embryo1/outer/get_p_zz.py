@@ -29,7 +29,7 @@ def get_p_zz(initialised_parameters, n_steps, n_traces, signal_struct, compound_
     v = initialised_parameters['v']
     v_logs = np.log(v)
     
-    logL_tot = np.full((1, n_steps), np.NINF)
+    logL_tot = np.full((1, n_steps), -np.inf)
     
     p_z_log_soft = {}
     
@@ -41,10 +41,10 @@ def get_p_zz(initialised_parameters, n_steps, n_traces, signal_struct, compound_
     
     one_more = 0
     
-    log_likelihoods = np.full((1, n_traces), np.NINF)
+    log_likelihoods = np.full((1, n_traces), -np.inf)
     for i_tr in np.arange(0, n_traces):
-        log_likelihoods[0, i_tr] = np.NINF
-    logL_tot = np.full((1, n_steps), np.NINF)
+        log_likelihoods[0, i_tr] = -np.inf
+    logL_tot = np.full((1, n_steps), -np.inf)
     
     for baum_welch in range(n_steps):
         print('baum_welch: ')
@@ -52,11 +52,11 @@ def get_p_zz(initialised_parameters, n_steps, n_traces, signal_struct, compound_
         logL_tot[0, baum_welch] = 0
         
         # Declare EM terms
-        pi0_terms = np.full((1, K), np.NINF)
-        A_terms = np.full((K, K), np.NINF)
-        lambda_terms = np.NINF
-        v_M_terms = np.full((K, K), np.NINF)
-        v_b_terms_log = np.full((1, K), np.NINF)
+        pi0_terms = np.full((1, K), -np.inf)
+        A_terms = np.full((K, K), -np.inf)
+        lambda_terms = -np.inf
+        v_M_terms = np.full((K, K), -np.inf)
+        v_b_terms_log = np.full((1, K), -np.inf)
         v_b_terms_sign = np.ones((1, K))
     
         #trace_adder = 0
@@ -543,7 +543,7 @@ def get_p_zz(initialised_parameters, n_steps, n_traces, signal_struct, compound_
                         temp.append(trans + 0 + calcObservationLikelihood(lambda_log, noise_temp, data[0, t], v,
                                                    int(theoretical_sources[tsc]), adjusted_zeros, adjusted_ones))
                 if len(temp) == 0:
-                    new_betas[to_compute] = np.NINF
+                    new_betas[to_compute] = -np.inf
                 if len(temp) == 1:
                     new_betas[to_compute] = float(np.asarray(temp))
                 elif len(temp) == 2:
@@ -568,7 +568,7 @@ def get_p_zz(initialised_parameters, n_steps, n_traces, signal_struct, compound_
                     allowed_states_beta[1,0] = np.bitwise_and((to_compute << 1) + 1, mask)
                     theoretical_sources = allowed_states_beta
                     for tsc in np.arange(0, len(theoretical_sources)):
-                        if (int(theoretical_sources[tsc]) in present_states) and previous_betas_matrix[int(theoretical_sources[tsc])] != np.NINF:
+                        if (int(theoretical_sources[tsc]) in present_states) and previous_betas_matrix[int(theoretical_sources[tsc])] != -np.inf:
                             if to_compute % 2 == 0 and theoretical_sources[tsc] % 2 == 0:
                                 trans = off_off
                             elif to_compute % 2 == 0 and theoretical_sources[tsc] % 2 != 0:
@@ -584,7 +584,7 @@ def get_p_zz(initialised_parameters, n_steps, n_traces, signal_struct, compound_
                         else:
                              pass
                     if len(temp) == 0:
-                        new_betas[to_compute] = np.NINF
+                        new_betas[to_compute] = -np.inf
                     if len(temp) == 1:
                         new_betas[to_compute] = float(np.asarray(temp))
                     elif len(temp) == 2:
@@ -1128,13 +1128,13 @@ def get_p_zz(initialised_parameters, n_steps, n_traces, signal_struct, compound_
                 #print(len(xi_meta_container[t][3]))
                 
                 if len(xi_meta_container[t][0]) == 0:
-                    xi_meta_container[t][0] = np.NINF
+                    xi_meta_container[t][0] = -np.inf
                 if len(xi_meta_container[t][1]) == 0:
-                    xi_meta_container[t][1] = np.NINF
+                    xi_meta_container[t][1] = -np.inf
                 if len(xi_meta_container[t][2]) == 0:
-                    xi_meta_container[t][2] = np.NINF
+                    xi_meta_container[t][2] = -np.inf
                 if len(xi_meta_container[t][3]) == 0:
-                    xi_meta_container[t][3] = np.NINF
+                    xi_meta_container[t][3] = -np.inf
                 
                 p_zz_singleTrace[0,t] = scipy.special.logsumexp(xi_meta_container[t][0])
                 p_zz_singleTrace[1,t] = scipy.special.logsumexp(xi_meta_container[t][1])
