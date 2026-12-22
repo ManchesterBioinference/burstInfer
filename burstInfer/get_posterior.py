@@ -21,6 +21,11 @@ from burstInfer.ms2_loading_coeff import ms2_loading_coeff
 #from calcObservationLikelihood import calcObservationLikelihood
 from burstInfer.v_log_solve import v_log_solve
 from burstInfer.log_sum_exp import log_sum_exp
+from burstInfer.em_helpers import (
+    scale_normalized_change,
+    should_stop_em,
+    validate_fit_inputs,
+)
 
 #%%
 @jit(nopython=True)
@@ -60,6 +65,10 @@ def logsumexp_numba(X):
 
 def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_struct, compound_states, K, PERMITTED_MEMORY,
                      W, eps, seed_setter, kappa):
+    if K != 2:
+        raise ValueError("K must be 2")
+    n_observations = validate_fit_inputs(signal_struct, n_steps, n_traces)
+
     
     A_log = np.log(initialised_parameters['A'])
     noise_temp = initialised_parameters['noise']
@@ -76,18 +85,16 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
         count_reduction_manual[0,t] = np.sum(ms2_coeff[0,t+1:])
     count_reduction_manual = np.reshape(count_reduction_manual, (W-1,1))
     
-    logL_tot = np.full((1, n_steps), np.NINF)
+    logL_tot = np.full((1, n_steps), -np.inf)
     
-    fluo_length_total = 0
-    for gh in signal_struct:
-        fluo_length_total = fluo_length_total + len(np.transpose(gh))
+    fluo_length_total = n_observations
     
-    one_more = 0
+    previous_parameter_changes = None
     
-    log_likelihoods = np.full((1, n_traces), np.NINF)
+    log_likelihoods = np.full((1, n_traces), -np.inf)
     for i_tr in np.arange(0, n_traces):
-        log_likelihoods[0, i_tr] = np.NINF
-    logL_tot = np.full((1, n_steps), np.NINF)
+        log_likelihoods[0, i_tr] = -np.inf
+    logL_tot = np.full((1, n_steps), -np.inf)
     
     
     @jit(nopython=True)
@@ -151,11 +158,11 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
         logL_tot[0, baum_welch] = 0
         
         # Declare EM terms
-        pi0_terms = np.full((1, K), np.NINF)
-        A_terms = np.full((K, K), np.NINF)
-        lambda_terms = np.NINF
-        v_M_terms = np.full((K, K), np.NINF)
-        v_b_terms_log = np.full((1, K), np.NINF)
+        pi0_terms = np.full((1, K), -np.inf)
+        A_terms = np.full((K, K), -np.inf)
+        lambda_terms = -np.inf
+        v_M_terms = np.full((K, K), -np.inf)
+        v_b_terms_log = np.full((1, K), -np.inf)
         v_b_terms_sign = np.ones((1, K))
     
         #trace_adder = 0
@@ -648,7 +655,7 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
                         temp.append(trans + 0 + calcObservationLikelihood(lambda_log, noise_temp, data[0, t], v,
                                                    int(theoretical_sources[tsc]), K, W, ms2_coeff_flipped))
                 if len(temp) == 0:
-                    new_betas[to_compute] = np.NINF
+                    new_betas[to_compute] = -np.inf
                 if len(temp) == 1:
                     new_betas[to_compute] = float(np.asarray(temp))
                 elif len(temp) == 2:
@@ -673,7 +680,7 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
                     allowed_states_beta[1,0] = np.bitwise_and((to_compute << 1) + 1, mask)
                     theoretical_sources = allowed_states_beta
                     for tsc in np.arange(0, len(theoretical_sources)):
-                        if (int(theoretical_sources[tsc]) in present_states) and previous_betas_matrix[int(theoretical_sources[tsc])] != np.NINF:
+                        if (int(theoretical_sources[tsc]) in present_states) and previous_betas_matrix[int(theoretical_sources[tsc])] != -np.inf:
                             if to_compute % 2 == 0 and theoretical_sources[tsc] % 2 == 0:
                                 trans = off_off
                             elif to_compute % 2 == 0 and theoretical_sources[tsc] % 2 != 0:
@@ -689,7 +696,7 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
                         else:
                              pass
                     if len(temp) == 0:
-                        new_betas[to_compute] = np.NINF
+                        new_betas[to_compute] = -np.inf
                     if len(temp) == 1:
                         new_betas[to_compute] = float(np.asarray(temp))
                     elif len(temp) == 2:
@@ -1082,7 +1089,7 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
             gammas_cleaned = gammas_copy.copy() # HACK
             gammas_cleaned2 = []
             for g in gammas_cleaned: # HACK
-                g = {key:val for key, val in g.items() if val != np.NINF} # HACK
+                g = {key:val for key, val in g.items() if val != -np.inf} # HACK
                 gammas_cleaned2.append(g)
             
             #log_F_terms = F_dict[trace_length]
@@ -1106,7 +1113,7 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
                     filler[0,0] = v_M_terms[m,n]
                     #v_M_terms[m,n] = scipy.special.logsumexp(np.concatenate((np.expand_dims(np.asarray(terms_ith), axis = 1), filler), axis = 0))
                     v_M_input = np.concatenate((np.expand_dims(np.asarray(terms_ith), axis = 1), filler), axis = 0) 
-                    v_M_input = v_M_input[v_M_input != np.NINF]
+                    v_M_input = v_M_input[v_M_input != -np.inf]
                     v_M_terms[m,n] = logsumexp_numba(v_M_input)
             print(datetime.datetime.now())       
             print('after VM')
@@ -1121,7 +1128,7 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
                 sign_list = []
                 for t in np.arange(0, trace_length):
                     for key in gammas_copy[t]:
-                        if gammas_copy[t][key] != np.NINF:
+                        if gammas_copy[t][key] != -np.inf:
                             terms_b_log_ith.append(x_term_logs[0,t] + gammas_copy[t][key] + compute_dynamic_F(key,trace_length, W, K, ms2_coeff_flipped, count_reduction_manual)[m][0,t])
                             #terms_b_log_ith.append(x_term_logs[0,t] + gammas_copy[t][key] + log_F_terms[m][key,t])
                             sign_list.append(x_term_signs[0,t])
@@ -1159,13 +1166,20 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
             p_z_log_soft[i_tr] = p_z_log_soft_singleTrace
                
     #%%
+        if should_stop_em(
+            previous_parameter_changes,
+            logL_tot[0, :baum_welch + 1],
+            n_observations,
+            eps,
+        ):
+            break
+
         # Maximisation Step
         # pi0_log
         pi0_old = np.exp(pi0_log)
         pi0_log = pi0_terms - np.log(n_traces)
         
-        pi0_norm_rel_change = abs(np.linalg.norm(pi0_old,2) - np.linalg.norm(np.exp(pi0_log),2)) \
-        /  np.linalg.norm(pi0_old)
+        pi0_norm_rel_change = scale_normalized_change(pi0_old, np.exp(pi0_log))
         
         # A_log
         A_old = np.exp(A_log)
@@ -1176,20 +1190,21 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
             arr_max = max(arr)
             A_log[:,n] = A_log[:,n] - (arr_max + np.log(np.sum(np.exp(arr[:,] - arr_max))))
        
-        A_norm_rel_change = abs(np.linalg.norm(A_old,2) - np.linalg.norm(np.exp(A_log),2)) / np.linalg.norm(A_old,2)    
+        A_norm_rel_change = scale_normalized_change(A_old, np.exp(A_log))
         
         # lambda_log
         lambda_log_old = lambda_log
         
     
-        lambda_log = np.log(n_traces*trace_length) - lambda_terms
+        lambda_log = np.log(n_observations) - lambda_terms
         noise_log_old = -0.5 * lambda_log_old
         noise_log = -0.5 * lambda_log
         noise_temp = np.exp(noise_log)
     
            
-        noise_change = np.multiply(np.exp(noise_log), abs(np.exp(noise_log_old - noise_log)- 1))
-        noise_rel_change = noise_change / np.exp(noise_log_old)
+        noise_rel_change = scale_normalized_change(
+            np.exp(noise_log_old), np.exp(noise_log)
+        )
         
         # v
         v_logs_old = v_logs
@@ -1206,8 +1221,15 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
         v = np.exp(v_logs)
         v = np.reshape(v, (2,1))
         
-        v_norm_change = abs(np.linalg.norm(np.exp(v_logs_old), 2) - np.linalg.norm(np.exp(v_logs), 2))
-        v_norm_rel_change = v_norm_change / np.linalg.norm(np.exp(v_logs_old))
+        v_norm_rel_change = scale_normalized_change(
+            np.exp(v_logs_old), np.exp(v_logs)
+        )
+        previous_parameter_changes = {
+            "pi0": pi0_norm_rel_change,
+            "A": A_norm_rel_change,
+            "noise": noise_rel_change,
+            "v": v_norm_rel_change,
+        }
         
         
         # Change in logL per time step
@@ -1231,16 +1253,6 @@ def get_posterior_long_v2(initialised_parameters, n_steps, n_traces, signal_stru
         print(np.exp(v_logs))
         print('lltot: ')
         print(logL_tot[0,baum_welch])
-        
-        if one_more == 1:
-            break
-        
-        if (np.max(np.array([pi0_norm_rel_change, A_norm_rel_change, noise_rel_change, \
-                        v_norm_rel_change, logL_norm_change]))) < eps and (one_more == 0):
-            logL_tot = logL_tot[0:baum_welch]
-            print('EXCEEDED')
-            one_more = 1
-            break
         
     output_dict = {}
     output_dict['A'] = np.exp(A_log)

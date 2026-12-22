@@ -45,6 +45,10 @@ your gene. `calculate_model_configuration` derives the total elongation time,
 window width (`W`), MS2 loading duration (`kappa`), and number of compound
 states. The window is rounded up to cover the full gene. The current HMM uses
 64-bit state encoding, so configurations requiring `W > 63` are rejected.
+The implementation currently supports exactly two promoter states (`K=2`).
+EM results report `logL` for the exported parameter values; `logL_history`,
+`logL_changes`, and `logL_normalized_changes` contain the evaluated scores and
+signed successive changes.
 
 Also in the example_datasets folder are scripts to reproduce two of the figures in the paper (model running time comparison and parameter convergence).
 

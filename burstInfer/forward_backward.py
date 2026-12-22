@@ -115,8 +115,8 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
     allowed_states = np.zeros((len(previous_states2), 2))
 
     for i in range(len(previous_states2)):
-        allowed_states[i, 0] = previous_states2[i] << 1
-        allowed_states[i, 1] = (previous_states2[i] << 1) + 1
+        allowed_states[i, 0] = previous_states2[i, 0] << 1
+        allowed_states[i, 1] = (previous_states2[i, 0] << 1) + 1
 
         unique_states = np.unique(allowed_states)
         integrated_states = np.concatenate((previous_states2, allowed_states), axis=1)
@@ -142,12 +142,12 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
         lookup = rowfind_list[s]
         if len(lookup) == 1:
             target_state = unique_states[s]
-            input_state = previous_states2[int(lookup)]
+            input_state = previous_states2[int(lookup[0]), 0]
             for_counting = np.int64(target_state)
 
             selector2 = (previous_alphas_matrix[:, 0:1] == input_state)
             rowfind2, colfind2 = np.where(selector2 == True)
-            rowfind2 = int(rowfind2)
+            rowfind2 = int(rowfind2[0])
 
 
             if input_state % 2 == 0 and target_state % 2 == 0:
@@ -199,8 +199,10 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
     allowed_states = np.zeros((len(previous_states2), 2))
 
     for i in range(len(previous_states2)):
-        allowed_states[i, 0] = np.bitwise_and(previous_states2[i] << 1, mask)
-        allowed_states[i, 1] = np.bitwise_and((previous_states2[i] << 1) + 1, mask)
+        allowed_states[i, 0] = np.bitwise_and(previous_states2[i, 0] << 1, mask)
+        allowed_states[i, 1] = np.bitwise_and(
+            (previous_states2[i, 0] << 1) + 1, mask
+        )
 
     unique_states = np.unique(allowed_states)
     integrated_states = np.concatenate((previous_states2, allowed_states), axis=1)
@@ -218,7 +220,7 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
 
     previous_alphas_matrix = np.zeros((len(previous_alphas), 2))
     for r in range(len(previous_alphas)):
-        previous_alphas_matrix[r, 0] = previous_states2[r]
+        previous_alphas_matrix[r, 0] = previous_states2[r, 0]
         previous_alphas_matrix[r, 1] = previous_alphas[r]
 
 
@@ -226,12 +228,12 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
         lookup = rowfind_list[s]
         if len(lookup) == 1:
             target_state = unique_states[s]
-            input_state = previous_states2[int(lookup)]
+            input_state = previous_states2[int(lookup[0]), 0]
             for_counting = np.int64(target_state)
 
             selector2 = (previous_alphas_matrix[:, 0:1] == input_state)
             rowfind2, colfind2 = np.where(selector2 == True)
-            rowfind2 = int(rowfind2)
+            rowfind2 = int(rowfind2[0])
 
 
             if input_state % 2 == 0 and target_state % 2 == 0:
@@ -262,10 +264,10 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
             target_state = unique_states[s]
             for_counting = np.int64(target_state)
             for v2 in lookup:
-                input_state = previous_states2[int(v2)]
+                input_state = previous_states2[int(v2), 0]
                 selector2 = (previous_alphas_matrix[:, 0:1] == input_state)
                 rowfind2, colfind2 = np.where(selector2 == True)
-                rowfind2 = int(rowfind2)
+                rowfind2 = int(rowfind2[0])
 
 
                 if input_state % 2 == 0 and target_state % 2 == 0:
@@ -325,8 +327,10 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
         allowed_states = np.zeros((len(previous_states2), 2))
 
         for i in range(len(previous_states2)):
-            allowed_states[i, 0] = np.bitwise_and(previous_states2[i] << 1, mask)
-            allowed_states[i, 1] = np.bitwise_and((previous_states2[i] << 1) + 1, mask)
+            allowed_states[i, 0] = np.bitwise_and(previous_states2[i, 0] << 1, mask)
+            allowed_states[i, 1] = np.bitwise_and(
+                (previous_states2[i, 0] << 1) + 1, mask
+            )
 
         unique_states = np.unique(allowed_states)
         integrated_states = np.concatenate((previous_states2, allowed_states), axis=1)
@@ -344,7 +348,7 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
 
         previous_alphas_matrix = np.zeros((len(previous_alphas), 2))
         for r in range(len(previous_alphas)):
-            previous_alphas_matrix[r, 0] = previous_states2[r]
+            previous_alphas_matrix[r, 0] = previous_states2[r, 0]
             previous_alphas_matrix[r, 1] = previous_alphas[r]
 
 
@@ -352,12 +356,12 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
             lookup = rowfind_list[s]
             if len(lookup) == 1:
                 target_state = unique_states[s]
-                input_state = previous_states2[int(lookup)]
+                input_state = previous_states2[int(lookup[0]), 0]
                 for_counting = np.int64(target_state)
 
                 selector2 = (previous_alphas_matrix[:, 0:1] == input_state)
                 rowfind2, colfind2 = np.where(selector2 == True)
-                rowfind2 = int(rowfind2)
+                rowfind2 = int(rowfind2[0])
                 
                 if input_state % 2 == 0 and target_state % 2 == 0:
                     expanded_alphas.append(previous_alphas_matrix[rowfind2, 1] + off_off + \
@@ -387,10 +391,10 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
                 target_state = unique_states[s]
                 for_counting = np.int64(target_state)
                 for v8 in lookup:
-                    input_state = previous_states2[int(v8)]
+                    input_state = previous_states2[int(v8), 0]
                     selector2 = (previous_alphas_matrix[:, 0:1] == input_state)
                     rowfind2, colfind2 = np.where(selector2 == True)
-                    rowfind2 = int(rowfind2)
+                    rowfind2 = int(rowfind2[0])
 
 
                     if input_state % 2 == 0 and target_state % 2 == 0:
@@ -474,9 +478,9 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
                 temp.append(trans + 0 + calcObservationLikelihood(lambda_log, noise_temp, data[0, t], v,
                                            int(theoretical_sources[tsc]), K, W, ms2_coeff_flipped))
         if len(temp) == 0:
-            new_betas[to_compute] = np.NINF
+            new_betas[to_compute] = -np.inf
         if len(temp) == 1:
-            new_betas[to_compute] = float(np.asarray(temp))
+            new_betas[to_compute] = float(temp[0])
         elif len(temp) == 2:
             new_betas[to_compute] = np.logaddexp(temp[0], temp[1])
     betas_container.append(new_betas)
@@ -499,25 +503,25 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
             allowed_states_beta[1,0] = np.bitwise_and((to_compute << 1) + 1, mask)
             theoretical_sources = allowed_states_beta
             for tsc in np.arange(0, len(theoretical_sources)):
-                if (int(theoretical_sources[tsc]) in present_states) and previous_betas_matrix[int(theoretical_sources[tsc])] != np.NINF:
-                    if to_compute % 2 == 0 and theoretical_sources[tsc] % 2 == 0:
+                if (int(theoretical_sources[tsc, 0]) in present_states) and previous_betas_matrix[int(theoretical_sources[tsc, 0])] != -np.inf:
+                    if to_compute % 2 == 0 and theoretical_sources[tsc, 0] % 2 == 0:
                         trans = off_off
-                    elif to_compute % 2 == 0 and theoretical_sources[tsc] % 2 != 0:
+                    elif to_compute % 2 == 0 and theoretical_sources[tsc, 0] % 2 != 0:
                         trans = off_on
-                    elif to_compute % 2 != 0 and theoretical_sources[tsc] % 2 == 0:
+                    elif to_compute % 2 != 0 and theoretical_sources[tsc, 0] % 2 == 0:
                         trans = on_off
-                    elif to_compute % 2 != 0 and theoretical_sources[tsc] % 2 != 0:
+                    elif to_compute % 2 != 0 and theoretical_sources[tsc, 0] % 2 != 0:
                         trans = on_on
 
-                    temp.append(trans + previous_betas_matrix[int(theoretical_sources[tsc])] + \
+                    temp.append(trans + previous_betas_matrix[int(theoretical_sources[tsc, 0])] + \
                             calcObservationLikelihood(lambda_log, noise_temp, data[0, t2], v, \
-                                           int(theoretical_sources[tsc]), K, W, ms2_coeff_flipped))
+                                           int(theoretical_sources[tsc, 0]), K, W, ms2_coeff_flipped))
                 else:
                      pass
             if len(temp) == 0:
-                new_betas[to_compute] = np.NINF
+                new_betas[to_compute] = -np.inf
             if len(temp) == 1:
-                new_betas[to_compute] = float(np.asarray(temp))
+                new_betas[to_compute] = float(temp[0])
             elif len(temp) == 2:
                 new_betas[to_compute] = np.logaddexp(temp[0], temp[1])
         betas_container.append(new_betas)
@@ -859,5 +863,24 @@ def forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
     forward_backward_results['off_on_results'] = off_on_container
     forward_backward_results['on_off_results'] = on_off_container
     forward_backward_results['on_on_results'] = on_on_container
+
+    if W >= 2:
+        transition_posteriors = {
+            (0, 0): [],
+            (1, 0): [],
+            (0, 1): [],
+            (1, 1): [],
+        }
+        for state_posteriors in reversed(gammas[:-1]):
+            for state, log_probability in state_posteriors.items():
+                previous_promoter = (state >> 1) & 1
+                current_promoter = state & 1
+                transition_posteriors[
+                    (current_promoter, previous_promoter)
+                ].append(log_probability)
+        forward_backward_results['off_off_results'] = transition_posteriors[(0, 0)]
+        forward_backward_results['off_on_results'] = transition_posteriors[(1, 0)]
+        forward_backward_results['on_off_results'] = transition_posteriors[(0, 1)]
+        forward_backward_results['on_on_results'] = transition_posteriors[(1, 1)]
     
     return forward_backward_results

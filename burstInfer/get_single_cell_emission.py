@@ -121,7 +121,7 @@ def get_single_cell_emission(K, W, kappa, posterior, signals):
         xsign = np.sign(test_signal2)
         x_term_signs = xsign
         
-        v_b_terms_log = np.full((1, K), np.NINF)
+        v_b_terms_log = np.full((1, K), -np.inf)
         v_b_terms_sign = np.ones((1, K))
         
         

@@ -205,7 +205,7 @@ def exact_forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
                     input_state = previous_states2[int(v2)] #!!!!!
                     selector2 = (previous_alphas_matrix[:, 0:1] == input_state)
                     rowfind2, colfind2 = np.where(selector2 == True)
-                    rowfind2 = int(rowfind2)
+                    rowfind2 = int(rowfind2[0])
 
 
                     if input_state % 2 == 0 and target_state % 2 == 0:
@@ -605,6 +605,25 @@ def exact_forward_backward(pi0_log, lambda_log, data, noise_temp, v, K, W,
     forward_backward_results['off_on_results'] = off_on_container
     forward_backward_results['on_off_results'] = on_off_container
     forward_backward_results['on_on_results'] = on_on_container
+
+    if W >= 2:
+        transition_posteriors = {
+            (0, 0): [],
+            (1, 0): [],
+            (0, 1): [],
+            (1, 1): [],
+        }
+        for state_posteriors in reversed(gammas[:-1]):
+            for state, log_probability in state_posteriors.items():
+                previous_promoter = (state >> 1) & 1
+                current_promoter = state & 1
+                transition_posteriors[
+                    (current_promoter, previous_promoter)
+                ].append(log_probability)
+        forward_backward_results['off_off_results'] = transition_posteriors[(0, 0)]
+        forward_backward_results['off_on_results'] = transition_posteriors[(1, 0)]
+        forward_backward_results['on_off_results'] = transition_posteriors[(0, 1)]
+        forward_backward_results['on_on_results'] = transition_posteriors[(1, 1)]
     
     #print(forward_backward_results)
     
