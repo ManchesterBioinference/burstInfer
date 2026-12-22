@@ -78,6 +78,44 @@ class EMBookkeepingTests(unittest.TestCase):
             places=12,
         )
 
+    def test_experimental_fit_scores_its_updated_parameters(self):
+        signals = _model([[0.25, 1.4, 2.0, 3.7]]).processed_signals
+        model = HMMnumba(2, 2, 1.5, 1.0, 1.5, 4, signals)
+        fitted = model.EM(_parameters(), 1, 1, 4, 1e6, 7)
+        rescored = forward_only_log_likelihood(
+            signals["Processed Signals"],
+            1,
+            2,
+            2,
+            1.5,
+            fitted["pi0"],
+            fitted["A"],
+            fitted["v"],
+            fitted["noise"],
+            4,
+        )
+        self.assertAlmostEqual(fitted["logL"], rescored, places=12)
+
+    def test_fixed_transition_fit_keeps_the_initial_transition_matrix(self):
+        traces = [[0.25, 1.4, 2.0, 3.7]]
+        model = _model(traces)
+        initial = _parameters()
+        fitted = model.EM_fixed(initial, 1, 1, 4, 1e6, 7)
+        np.testing.assert_allclose(fitted["A"], initial["A_temp"], atol=1e-12)
+        rescored = forward_only_log_likelihood(
+            model.processed_signals["Processed Signals"],
+            1,
+            2,
+            2,
+            1.5,
+            fitted["pi0"],
+            fitted["A"],
+            fitted["v"],
+            fitted["noise"],
+            4,
+        )
+        self.assertAlmostEqual(fitted["logL"], rescored, places=12)
+
     def test_first_stopping_decision_waits_for_two_scores(self):
         traces = [[0.25, 1.4, 2.0, 3.7]]
         one_step = _model(traces).exact_EM(_parameters(), 1, 1, 1e6, 7)

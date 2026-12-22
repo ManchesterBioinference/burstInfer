@@ -6,7 +6,6 @@ Created on Wed Jul  1 11:10:19 2020
 """
 import numpy as np
 import scipy
-from burstInfer.v_log_solve import v_log_solve
 from burstInfer.log_sum_exp import log_sum_exp
 from burstInfer.ms2_loading_coeff import ms2_loading_coeff
 
@@ -17,6 +16,7 @@ from burstInfer.compute_dynamic_F import compute_dynamic_F
 from burstInfer.logsumexp_numba import logsumexp_numba
 from burstInfer.em_helpers import (
     forward_only_log_likelihood,
+    gaussian_emission_m_step,
     initial_noise_scale,
     scale_normalized_change,
     score_history,
@@ -374,33 +374,26 @@ class HMM:
             A_norm_rel_change = scale_normalized_change(A_old, np.exp(A_log))
             
             # lambda_log
-            lambda_log_old = lambda_log
-            
-        
-            lambda_log = np.log(n_observations) - lambda_terms
-            noise_log_old = -0.5 * lambda_log_old
-            noise_log = -0.5 * lambda_log
-            noise_temp = np.exp(noise_log)
-        
-               
-            noise_rel_change = scale_normalized_change(
-                np.exp(noise_log_old), np.exp(noise_log)
-            )
+            noise_log_old = -0.5 * lambda_log
             
             # v
             v_logs_old = v_logs
-            m_sign = np.ones((K,K))
-            m_log = v_M_terms
-            
-            
-            b_sign = v_b_terms_sign
-            b_log = v_b_terms_log
-            
-            v_updated = v_log_solve(m_log, m_sign, b_log, b_sign)
-            v_logs = v_updated[0,:]
-            #v_signs = v_updated[1,:]
-            v = np.exp(v_logs)
-            v = np.reshape(v, (2,1))
+            v_updated, noise_temp = gaussian_emission_m_step(
+                v_M_terms,
+                v_b_terms_log,
+                v_b_terms_sign,
+                lambda_terms,
+                np.exp(v_logs_old),
+                n_observations,
+            )
+            with np.errstate(divide="ignore"):
+                v_logs = np.log(v_updated)
+            v = np.reshape(v_updated, (2, 1))
+            noise_log = np.log(noise_temp)
+            lambda_log = -2 * noise_log
+            noise_rel_change = scale_normalized_change(
+                np.exp(noise_log_old), noise_temp
+            )
             
             v_norm_rel_change = scale_normalized_change(
                 np.exp(v_logs_old), np.exp(v_logs)
@@ -696,33 +689,26 @@ class HMM:
             A_norm_rel_change = scale_normalized_change(A_old, np.exp(A_log))
             
             # lambda_log
-            lambda_log_old = lambda_log
-            
-        
-            lambda_log = np.log(n_observations) - lambda_terms
-            noise_log_old = -0.5 * lambda_log_old
-            noise_log = -0.5 * lambda_log
-            noise_temp = np.exp(noise_log)
-        
-               
-            noise_rel_change = scale_normalized_change(
-                np.exp(noise_log_old), np.exp(noise_log)
-            )
+            noise_log_old = -0.5 * lambda_log
             
             # v
             v_logs_old = v_logs
-            m_sign = np.ones((K,K))
-            m_log = v_M_terms
-            
-            
-            b_sign = v_b_terms_sign
-            b_log = v_b_terms_log
-            
-            v_updated = v_log_solve(m_log, m_sign, b_log, b_sign)
-            v_logs = v_updated[0,:]
-            #v_signs = v_updated[1,:]
-            v = np.exp(v_logs)
-            v = np.reshape(v, (2,1))
+            v_updated, noise_temp = gaussian_emission_m_step(
+                v_M_terms,
+                v_b_terms_log,
+                v_b_terms_sign,
+                lambda_terms,
+                np.exp(v_logs_old),
+                n_observations,
+            )
+            with np.errstate(divide="ignore"):
+                v_logs = np.log(v_updated)
+            v = np.reshape(v_updated, (2, 1))
+            noise_log = np.log(noise_temp)
+            lambda_log = -2 * noise_log
+            noise_rel_change = scale_normalized_change(
+                np.exp(noise_log_old), noise_temp
+            )
             
             v_norm_rel_change = scale_normalized_change(
                 np.exp(v_logs_old), np.exp(v_logs)
@@ -833,9 +819,8 @@ class HMM:
         
         v[0,0] = (v[0,0] * (0.7 + 0.6 * np.random.uniform(0.1, 1))) * np.random.uniform(0.1, 0.2)
         v[1,0] = (v[1,0] * (0.7 + 0.6 * np.random.uniform(0.1, 1))) * np.random.uniform(0.1, 0.6)
-        v_logs = initialised_parameters['v_logs']
-        
-        v_logs = np.reshape(v_logs, (2,1))
+        with np.errstate(divide="ignore"):
+            v_logs = np.log(v)
         #######################################################################
         # MS2 coefficient calculation
         ms2_coeff = ms2_loading_coeff(kappa, W)
@@ -1062,33 +1047,26 @@ class HMM:
             A_norm_rel_change = scale_normalized_change(A_old, np.exp(A_log))
             
             # lambda_log
-            lambda_log_old = lambda_log
-            
-        
-            lambda_log = np.log(n_observations) - lambda_terms
-            noise_log_old = -0.5 * lambda_log_old
-            noise_log = -0.5 * lambda_log
-            noise_temp = np.exp(noise_log)
-        
-               
-            noise_rel_change = scale_normalized_change(
-                np.exp(noise_log_old), np.exp(noise_log)
-            )
+            noise_log_old = -0.5 * lambda_log
             
             # v
             v_logs_old = v_logs
-            m_sign = np.ones((K,K))
-            m_log = v_M_terms
-            
-            
-            b_sign = v_b_terms_sign
-            b_log = v_b_terms_log
-            
-            v_updated = v_log_solve(m_log, m_sign, b_log, b_sign)
-            v_logs = v_updated[0,:]
-            #v_signs = v_updated[1,:]
-            v = np.exp(v_logs)
-            v = np.reshape(v, (2,1))
+            v_updated, noise_temp = gaussian_emission_m_step(
+                v_M_terms,
+                v_b_terms_log,
+                v_b_terms_sign,
+                lambda_terms,
+                np.exp(v_logs_old),
+                n_observations,
+            )
+            with np.errstate(divide="ignore"):
+                v_logs = np.log(v_updated)
+            v = np.reshape(v_updated, (2, 1))
+            noise_log = np.log(noise_temp)
+            lambda_log = -2 * noise_log
+            noise_rel_change = scale_normalized_change(
+                np.exp(noise_log_old), noise_temp
+            )
             
             v_norm_rel_change = scale_normalized_change(
                 np.exp(v_logs_old), np.exp(v_logs)
@@ -1399,33 +1377,26 @@ class HMM:
             A_norm_rel_change = scale_normalized_change(A_old, np.exp(A_log))
             
             # lambda_log
-            lambda_log_old = lambda_log
-            
-        
-            lambda_log = np.log(n_observations) - lambda_terms
-            noise_log_old = -0.5 * lambda_log_old
-            noise_log = -0.5 * lambda_log
-            noise_temp = np.exp(noise_log)
-        
-               
-            noise_rel_change = scale_normalized_change(
-                np.exp(noise_log_old), np.exp(noise_log)
-            )
+            noise_log_old = -0.5 * lambda_log
             
             # v
             v_logs_old = v_logs
-            m_sign = np.ones((K,K))
-            m_log = v_M_terms
-            
-            
-            b_sign = v_b_terms_sign
-            b_log = v_b_terms_log
-            
-            v_updated = v_log_solve(m_log, m_sign, b_log, b_sign)
-            v_logs = v_updated[0,:]
-            #v_signs = v_updated[1,:]
-            v = np.exp(v_logs)
-            v = np.reshape(v, (2,1))
+            v_updated, noise_temp = gaussian_emission_m_step(
+                v_M_terms,
+                v_b_terms_log,
+                v_b_terms_sign,
+                lambda_terms,
+                np.exp(v_logs_old),
+                n_observations,
+            )
+            with np.errstate(divide="ignore"):
+                v_logs = np.log(v_updated)
+            v = np.reshape(v_updated, (2, 1))
+            noise_log = np.log(noise_temp)
+            lambda_log = -2 * noise_log
+            noise_rel_change = scale_normalized_change(
+                np.exp(noise_log_old), noise_temp
+            )
             
             v_norm_rel_change = scale_normalized_change(
                 np.exp(v_logs_old), np.exp(v_logs)
@@ -1709,33 +1680,26 @@ class HMM:
             A_norm_rel_change = scale_normalized_change(A_old, np.exp(A_log))
             
             # lambda_log
-            lambda_log_old = lambda_log
-            
-        
-            lambda_log = np.log(n_observations) - lambda_terms
-            noise_log_old = -0.5 * lambda_log_old
-            noise_log = -0.5 * lambda_log
-            noise_temp = np.exp(noise_log)
-        
-               
-            noise_rel_change = scale_normalized_change(
-                np.exp(noise_log_old), np.exp(noise_log)
-            )
+            noise_log_old = -0.5 * lambda_log
             
             # v
             v_logs_old = v_logs
-            m_sign = np.ones((K,K))
-            m_log = v_M_terms
-            
-            
-            b_sign = v_b_terms_sign
-            b_log = v_b_terms_log
-            
-            v_updated = v_log_solve(m_log, m_sign, b_log, b_sign)
-            v_logs = v_updated[0,:]
-            #v_signs = v_updated[1,:]
-            v = np.exp(v_logs)
-            v = np.reshape(v, (2,1))
+            v_updated, noise_temp = gaussian_emission_m_step(
+                v_M_terms,
+                v_b_terms_log,
+                v_b_terms_sign,
+                lambda_terms,
+                np.exp(v_logs_old),
+                n_observations,
+            )
+            with np.errstate(divide="ignore"):
+                v_logs = np.log(v_updated)
+            v = np.reshape(v_updated, (2, 1))
+            noise_log = np.log(noise_temp)
+            lambda_log = -2 * noise_log
+            noise_rel_change = scale_normalized_change(
+                np.exp(noise_log_old), noise_temp
+            )
             
             v_norm_rel_change = scale_normalized_change(
                 np.exp(v_logs_old), np.exp(v_logs)

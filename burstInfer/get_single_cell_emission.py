@@ -8,8 +8,8 @@ import numpy as np
 import scipy
 
 from burstInfer.log_sum_exp import log_sum_exp
-from burstInfer.v_log_solve import v_log_solve
 from burstInfer.ms2_loading_coeff import ms2_loading_coeff
+from burstInfer.em_helpers import solve_nonnegative_weighted_least_squares_from_logs
 from numba import jit
 
 #%%
@@ -45,43 +45,12 @@ def get_single_cell_emission(K, W, kappa, posterior, signals):
     
     @jit(nopython=True)
     def compute_dynamic_F(state, length, W, K, ms2_coeff_flipped, count_reduction_manual):
-        #print(datetime.datetime.now().time())
-        trace_length = length
-        
-        state_flipped = K**W - state - 1
-        
-        adjust = get_adjusted(state_flipped, K, W, ms2_coeff)
-        adjust_ones = adjust[0]
-        adjust_zeros = adjust[1]
-        
-        F1_log = np.log(adjust_ones)
-        F0_log = np.log(adjust_zeros)
-        
-        log_f0_terms = np.zeros((1, trace_length))
-        for i in np.arange(0, trace_length):
-            log_f0_terms[0,i] = F0_log
-            
-        log_f1_terms_saved = np.zeros((1, trace_length))
-        for i in np.arange(0, trace_length):
-            log_f1_terms_saved[0,i] = F1_log
-        
-        #log_f1_terms_saved2 = log_f1_terms_saved
-        
-        for t in np.arange(0,W-1):
-            #print('top')
-            #print(np.exp(log_f1_terms_saved[0,t]))
-            #print('bottom')
-            #print(count_reduction_manual[t,])
-            #print(abs(float(np.exp(log_f1_terms_saved[0,t])) - count_reduction_manual[t,]))
-            inter = float(np.exp(log_f1_terms_saved[0,t])) - count_reduction_manual[t,]
-            log_f1_terms_saved[0,t] = np.log(abs(inter[0,]))
-            
-        log_F_terms = []
-        log_F_terms.append(log_f1_terms_saved)
-        log_F_terms.append(log_f0_terms)
-        
-        #print(datetime.datetime.now().time())
-        return log_F_terms
+        adjusted = get_adjusted(state, K, W, ms2_coeff)
+        off_log = np.log(adjusted[1])
+        on_log = np.log(adjusted[0])
+        off_terms = np.full((1, length), off_log)
+        on_terms = np.full((1, length), on_log)
+        return [off_terms, on_terms]
     
     # MS2 coefficient calculation
     ms2_coeff = ms2_loading_coeff(kappa, W)
@@ -181,9 +150,10 @@ def get_single_cell_emission(K, W, kappa, posterior, signals):
             v_b_terms_log[0,m] = tmp[0,]
             v_b_terms_sign[0,m] = tmp[1,]
             
-        #print(np.exp(v_log_solve(v_M_terms, np.ones((K,K)), v_b_terms_log, v_b_terms_sign)))
-        mu_in = np.exp(v_log_solve(v_M_terms, np.ones((K,K)), v_b_terms_log, v_b_terms_sign))
-        mu_container.append(mu_in[0,1])
+        mu_in = solve_nonnegative_weighted_least_squares_from_logs(
+            v_M_terms, v_b_terms_log, v_b_terms_sign
+        )
+        mu_container.append(mu_in[1])
 
 #%%
     mu_array = np.array(mu_container)

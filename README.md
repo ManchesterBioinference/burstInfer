@@ -48,7 +48,9 @@ states. The window is rounded up to cover the full gene. The current HMM uses
 The implementation currently supports exactly two promoter states (`K=2`).
 EM results report `logL` for the exported parameter values; `logL_history`,
 `logL_changes`, and `logL_normalized_changes` contain the evaluated scores and
-signed successive changes.
+signed successive changes. The two fluorescence loadings are constrained to
+be nonnegative, and the Gaussian emission M-step solves the corresponding
+weighted least-squares problem before updating noise from the same E-step.
 
 Also in the example_datasets folder are scripts to reproduce two of the figures in the paper (model running time comparison and parameter convergence).
 

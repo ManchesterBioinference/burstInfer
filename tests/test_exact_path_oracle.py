@@ -4,6 +4,7 @@ import unittest
 
 import numpy as np
 
+from burstInfer.HMM import HMM
 from burstInfer.exact_forward_backward import exact_forward_backward
 from burstInfer.ms2_loading_coeff import ms2_loading_coeff
 
@@ -176,6 +177,70 @@ class ExactPathOracleTests(unittest.TestCase):
                     rtol=1e-10,
                     atol=1e-12,
                 )
+
+    def test_one_exact_em_update_matches_enumerated_path_expectations(self):
+        data = np.asarray([0.25, 1.4, 2.0, 3.7])
+        width = 2
+        kappa = 1.5
+        pi0 = np.asarray([0.61, 0.39])
+        transition = np.asarray([[0.82, 0.24], [0.18, 0.76]])
+        loadings = np.asarray([0.31, 1.08])
+        noise = 0.74
+        expected = _brute_force(
+            data, width, kappa, pi0, transition, loadings, noise
+        )
+
+        expected_loadings = np.linalg.solve(
+            expected["loading_gram"], expected["loading_rhs"]
+        )
+        expected_sse = (
+            expected["weighted_observation_squares"]
+            - 2 * expected_loadings @ expected["loading_rhs"]
+            + expected_loadings
+            @ expected["loading_gram"]
+            @ expected_loadings
+        )
+        expected_noise = math.sqrt(expected_sse / len(data))
+        expected_transition = expected["transition_counts"].copy()
+        expected_transition /= expected_transition.sum(axis=0, keepdims=True)
+
+        signals = {
+            "Processed Signals": [data.reshape(1, -1)],
+            "Matrix Mean": float(np.mean(data)),
+            "Matrix Max": float(np.max(data)),
+        }
+        fitted = HMM(2, width, 1.5, 1.0, kappa, 1 << width, signals).exact_EM(
+            {
+                "A_log": np.log(transition),
+                "pi0_log": np.log(pi0).reshape(2, 1),
+                "v": loadings.reshape(2, 1),
+                "v_logs": np.log(loadings).reshape(2, 1),
+                "lambda_log": -2 * np.log(noise),
+                "noise_temp": noise,
+            },
+            1,
+            1,
+            0.0,
+            7,
+        )
+
+        np.testing.assert_allclose(fitted["pi0"].reshape(2), expected["promoter_marginals"][0])
+        np.testing.assert_allclose(fitted["A"], expected_transition, rtol=1e-9, atol=1e-11)
+        np.testing.assert_allclose(fitted["v"].reshape(2), expected_loadings, rtol=1e-9, atol=1e-11)
+        self.assertAlmostEqual(fitted["noise"], expected_noise, places=9)
+        self.assertAlmostEqual(
+            fitted["logL_history"][0], expected["log_likelihood"], places=10
+        )
+        expected_final_score = _brute_force(
+            data,
+            width,
+            kappa,
+            expected["promoter_marginals"][0],
+            expected_transition,
+            expected_loadings,
+            expected_noise,
+        )["log_likelihood"]
+        self.assertAlmostEqual(fitted["logL"], expected_final_score, places=9)
 
     def test_first_frame_uses_the_implicit_off_history(self):
         width = 3
