@@ -59,6 +59,7 @@ These are the core library files containing classes and functions used to train 
 
 | File Name  | Description   |
 |---|---|
+|_kernels | Numba-compiled forward-backward, likelihood and E-step kernels used by every fitting path|
 |model_configuration   | Derive model window and state dimensions from elongation and sampling times|
 |calcObservationLikelihood   | Calculate HMM observation likelihood|
 |calculate_single_cell_transition_rates   | Given posterior transition probabilities, convert to transition rates |
@@ -70,7 +71,7 @@ These are the core library files containing classes and functions used to train 
 |get_posterior | Get posterior probabilities from trained model|
 |get_single_cell_emission | Calculate single cell emission probabilities|
 |HMM | HMM class, contains functions to run EM etc.|
-|HMMnumba | More efficient version of HMM (experimental)|
+|HMMnumba | Alias of HMM, kept for existing scripts|
 |initialise_parameters | Initialise HMM parameters|
 |log_sum_exp | Calculate log sum exp efficiently |
 |logsumexp_numba | (Potentially) more efficient version of above|

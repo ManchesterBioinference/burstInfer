@@ -5,7 +5,9 @@ import unittest
 import numpy as np
 
 from burstInfer.HMM import HMM
+from burstInfer.em_helpers import forward_only_log_likelihood
 from burstInfer.exact_forward_backward import exact_forward_backward
+from burstInfer.forward_backward import forward_backward
 from burstInfer.ms2_loading_coeff import ms2_loading_coeff
 
 
@@ -122,7 +124,87 @@ def _production_exact_result(data, width, kappa, pi0, transition, loadings, nois
     return log_likelihoods[0, 0], result
 
 
+def _beam_result(data, width, kappa, pi0, transition, loadings, noise, memory):
+    log_likelihoods = np.full((1, 1), -np.inf)
+    total_log_likelihood = np.zeros((1, 1))
+    log_transition = np.log(transition)
+    result = forward_backward(
+        np.log(pi0).reshape(2, 1),
+        -2 * np.log(noise),
+        np.asarray([data], dtype=float),
+        noise,
+        loadings.reshape(2, 1),
+        2,
+        width,
+        ms2_loading_coeff(kappa, width),
+        [],
+        log_transition[0, 0],
+        log_transition[1, 0],
+        log_transition[0, 1],
+        log_transition[1, 1],
+        memory,
+        len(data),
+        log_likelihoods,
+        total_log_likelihood,
+        0,
+        0,
+    )
+    return log_likelihoods[0, 0], result
+
+
 class ExactPathOracleTests(unittest.TestCase):
+    def test_beam_holding_every_state_matches_full_path_enumeration(self):
+        pi0 = np.asarray([0.63, 0.37])
+        transition = np.asarray([[0.83, 0.21], [0.17, 0.79]])
+        loadings = np.asarray([0.28, 1.12])
+        data = [0.25, -0.4, 2.0, 0.0, 1.1]
+
+        for width, kappa, length in itertools.product((1, 2, 3), (1.0,), (1, 2, 5)):
+            with self.subTest(width=width, length=length):
+                model = (width, kappa, pi0, transition, loadings, 0.72)
+                expected = _brute_force(data[:length], *model)
+                actual_likelihood, actual = _beam_result(
+                    data[:length], *model, 1 << width
+                )
+                np.testing.assert_allclose(
+                    actual_likelihood, expected["log_likelihood"], rtol=1e-11
+                )
+                for name, current, previous in (
+                    ("off_off_results", 0, 0),
+                    ("off_on_results", 1, 0),
+                    ("on_off_results", 0, 1),
+                    ("on_on_results", 1, 1),
+                ):
+                    self.assertAlmostEqual(
+                        sum(math.exp(value) for value in actual[name]),
+                        expected["transition_counts"][current, previous],
+                        places=10,
+                    )
+
+    def test_pruned_beam_respects_its_width_and_matches_forward_scoring(self):
+        pi0 = np.asarray([0.63, 0.37])
+        transition = np.asarray([[0.83, 0.21], [0.17, 0.79]])
+        loadings = np.asarray([0.28, 1.12])
+        data = [0.25, 1.4, 2.0, 3.7, 1.1, 0.2, 2.5, 3.0, 0.4]
+
+        likelihood, result = _beam_result(
+            data, 5, 1.5, pi0, transition, loadings, 0.72, 6
+        )
+
+        for time, posteriors in enumerate(reversed(result["Gamma"])):
+            self.assertLessEqual(len(posteriors), 4 if time < 2 else 6)
+            self.assertAlmostEqual(
+                sum(math.exp(value) for value in posteriors.values()), 1.0
+            )
+        self.assertAlmostEqual(
+            likelihood,
+            forward_only_log_likelihood(
+                [np.asarray([data])], 1, 2, 5, 1.5, pi0, transition,
+                loadings, 0.72, 6,
+            ),
+            places=10,
+        )
+
     def test_w2_and_w3_match_full_path_likelihood_marginals_and_transitions(self):
         pi0 = np.asarray([0.63, 0.37])
         transition = np.asarray([[0.83, 0.21], [0.17, 0.79]])
